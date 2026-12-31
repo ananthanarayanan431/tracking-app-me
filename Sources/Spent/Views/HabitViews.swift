@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The round tick button used for habits and campaign dots.
+/// The round tick button used on Overview.
 struct CheckButton: View {
     @Environment(\.skin) private var skin
     var color: Color
@@ -31,7 +31,6 @@ struct HabitCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.skin) private var skin
     var habit: Habit
-    var compact = false
 
     var body: some View {
         let h = habit
@@ -45,6 +44,8 @@ struct HabitCard: View {
         var sub = d ? (e?.at?.isEmpty == false ? "Done at \(e!.at!)" : "Done")
             : (h.scheduled(k) ? (num && v > 0 ? "\(MenuBarContent.num(v)) of \(h.target > 0 ? MenuBarContent.num(h.target) : "–") \(h.unit)" : "Not yet today") : "Rest day")
         if num, d { sub += " · \(MenuBarContent.num(v)) \(h.unit)" }
+        let count = model.dayNumbers(h).count
+        sub += " · \(count) \(count == 1 ? "day" : "days")"
         if st.cur > 1 { sub += " · \(st.cur)-day streak" }
 
         return VStack(alignment: .leading, spacing: 10) {
@@ -57,32 +58,6 @@ struct HabitCard: View {
                 Spacer(minLength: 0)
             }
             if num, h.target > 0 { Meter(fraction: v / h.target, color: c, height: 5) }
-            if !compact {
-                HStack(spacing: 4) {
-                    ForEach(Fmt.lastNKeys(7), id: \.self) { x in
-                        let dd = model.isDone(h, x)
-                        let ed = Fmt.isEditable(x)
-                        Button { model.toggleHabit(h.id, x) } label: {
-                            Text(String(Fmt.weekdayName(x).prefix(1)))
-                                .font(.system(size: 11, weight: .semibold))
-                                .frame(width: 24, height: 24)
-                                .foregroundStyle(dd ? Color.black.opacity(0.75) : skin.muted)
-                                .background(dd ? c : skin.panel2, in: RoundedRectangle(cornerRadius: 6))
-                                .overlay(RoundedRectangle(cornerRadius: 6).stroke(x == k ? skin.ink.opacity(0.5) : .clear, lineWidth: 1))
-                                .opacity(!h.scheduled(x) && !dd ? 0.4 : 1)
-                                .opacity(ed ? 1 : 0.55)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(!ed)
-                        .help("\(Fmt.shortDate(x))\(dd ? " · done" : "")\(ed ? "" : " · locked")")
-                    }
-                    Spacer()
-                    Button(num ? "Log amount" : "Details") {
-                        model.habitEntryTarget = HabitEntryTarget(habitID: h.id, key: k)
-                    }
-                    .spentButton(.ghost, compact: true)
-                }
-            }
         }
         .padding(14)
         .background(d ? c.opacity(0.08) : skin.panel2, in: RoundedRectangle(cornerRadius: 14))
@@ -90,48 +65,20 @@ struct HabitCard: View {
     }
 }
 
-/// On Overview (today only): scheduled habits and active campaigns.
-struct TodayHabitsAndCampaigns: View {
+/// On Overview (today only): what's scheduled for today.
+struct TodayTracker: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.skin) private var skin
 
     var body: some View {
         let k = Fmt.todayKey
         let hs = model.habits.filter { $0.scheduled(k) }
-        let cs = model.campaigns.filter { model.campaignStats($0).state == .active }
         if !hs.isEmpty {
             Card {
-                CardHeader(title: "Habits today") {
-                    Button("All habits ›") { model.tab = .habits }.spentButton(.ghost, compact: true)
+                CardHeader(title: "Tracker", sub: "\(hs.filter { model.isDone($0, k) }.count) of \(hs.count) done today") {
+                    Button("Open tracker ›") { model.tab = .habits }.spentButton(.ghost, compact: true)
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
-                    ForEach(hs) { HabitCard(habit: $0, compact: true) }
-                }
-            }
-        }
-        if !cs.isEmpty {
-            Card {
-                CardHeader(title: "Campaigns") {
-                    Button("All campaigns ›") { model.tab = .campaigns }.spentButton(.ghost, compact: true)
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: 12)], spacing: 12) {
-                    ForEach(cs) { c in
-                        let st = model.campaignStats(c)
-                        let col = Color(hex: c.color)
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(spacing: 12) {
-                                CheckButton(color: col, done: st.todayDone, label: nil) { model.toggleCampaign(c.id, k) }
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.name).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                                    Text("Day \(st.dayN) of \(c.days) · \(st.rate)% consistent\(st.cur > 1 ? " · \(st.cur)-day streak" : "")")
-                                        .font(.system(size: 12)).foregroundStyle(skin.muted)
-                                }
-                            }
-                            Meter(fraction: Double(st.dayN) / Double(max(1, c.days)), color: col, height: 5)
-                        }
-                        .padding(14)
-                        .background(skin.panel2, in: RoundedRectangle(cornerRadius: 14))
-                    }
+                    ForEach(hs) { HabitCard(habit: $0) }
                 }
             }
         }

@@ -4,20 +4,16 @@ import SwiftUI
 /// The window shown when the menu bar item is clicked.
 public struct MenuContentView: View {
     @ObservedObject var controller: BoardController
-    /// In a Spent page: the view fills its container instead of the 360 pt menu width.
-    let embedded: Bool
-    /// Running inside Spent (page or menu bar): no Quit (⌘Q would quit Spent) or open-at-login controls.
+    /// Running inside Spent's menu bar: no Quit (⌘Q would quit Spent) or open-at-login controls.
     let hosted: Bool
 
-    public init(controller: BoardController, embedded: Bool = false, hostedInSpent: Bool = false) {
+    public init(controller: BoardController, hostedInSpent: Bool = false) {
         self.controller = controller
-        self.embedded = embedded
-        self.hosted = embedded || hostedInSpent
+        self.hosted = hostedInSpent
     }
     @State private var newTitle = ""
     @State private var addToTomorrow = false
     @State private var showingTomorrow = true
-    @State private var showingDeleted = false
     @FocusState private var fieldFocused: Bool
 
     public var body: some View {
@@ -26,7 +22,7 @@ public struct MenuContentView: View {
             addField
             todaySection
             tomorrowSection
-            deletedSection
+            DeletedSection(controller: controller, maxHeight: 160)
             if let error = controller.lastError {
                 Label(error, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
@@ -40,9 +36,8 @@ public struct MenuContentView: View {
                 footer
             }
         }
-        .padding(embedded ? 0 : 16)
-        .frame(width: embedded ? nil : 360)
-        .frame(maxWidth: embedded ? .infinity : nil, alignment: .leading)
+        .padding(16)
+        .frame(width: 360)
         .animation(.easeInOut(duration: 0.2), value: controller.board)
         .onAppear {
             controller.checkDay()
@@ -173,42 +168,6 @@ public struct MenuContentView: View {
         }
     }
 
-    // MARK: Recently deleted
-
-    @ViewBuilder
-    private var deletedSection: some View {
-        let deleted = controller.board.deleted
-        if !deleted.isEmpty {
-            VStack(alignment: .leading, spacing: 4) {
-                SectionHeader(title: "Recently Deleted", count: deleted.count, expanded: $showingDeleted) {
-                    if showingDeleted {
-                        Button("Empty", action: controller.emptyDeleted)
-                            .buttonStyle(.plain)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .help("Delete all of these now")
-                    }
-                }
-                if showingDeleted {
-                    ScrollView {
-                        VStack(spacing: 1) {
-                            ForEach(deleted) { entry in
-                                DeletedRow(entry: entry, controller: controller)
-                                    .transition(.opacity)
-                            }
-                        }
-                    }
-                    .frame(maxHeight: 160)
-                    .fixedSize(horizontal: false, vertical: true)
-                    Text("Deleted tasks are kept for 24 hours.")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
-                        .padding(.leading, 6)
-                }
-            }
-        }
-    }
-
     // MARK: Footer
 
     private var footer: some View {
@@ -304,7 +263,7 @@ private struct ListToggle: View {
 }
 
 /// A section title with a count, optionally collapsible, with an optional trailing control.
-private struct SectionHeader<Trailing: View>: View {
+struct SectionHeader<Trailing: View>: View {
     let title: String
     let count: Int
     var expanded: Binding<Bool>?
@@ -360,10 +319,12 @@ extension SectionHeader where Trailing == EmptyView {
 
 // MARK: - Task row
 
-private struct TaskRow: View {
+struct TaskRow: View {
     let item: TodoItem
     let list: DayBoard.List
     @ObservedObject var controller: BoardController
+    /// Page layout: larger rows that also say how long a task has been waiting.
+    var roomy = false
     @State private var hovering = false
     @State private var editing = false
     @State private var draft = ""
@@ -373,11 +334,11 @@ private struct TaskRow: View {
     private enum EditField { case title, note }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 9) {
+        HStack(alignment: .top, spacing: roomy ? 12 : 9) {
             if list == .today {
                 Button { controller.toggleDone(item) } label: {
                     Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
-                        .font(.system(size: 16))
+                        .font(.system(size: roomy ? 18 : 16))
                         .foregroundStyle(item.isDone ? Color.green : Color.secondary.opacity(hovering ? 1 : 0.7))
                 }
                 .buttonStyle(.plain)
@@ -395,6 +356,7 @@ private struct TaskRow: View {
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
+                        .font(roomy ? .system(size: 15) : .body)
                         .strikethrough(item.isDone, color: .secondary)
                         .foregroundStyle(item.isDone ? .secondary : .primary)
                         .lineLimit(3)
@@ -402,8 +364,13 @@ private struct TaskRow: View {
                         Text(note)
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                            .lineLimit(roomy ? 4 : 2)
                             .help(note)
+                    }
+                    if roomy, let waiting {
+                        Text(waiting)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -415,7 +382,7 @@ private struct TaskRow: View {
                 actions.transition(.opacity)
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, roomy ? 9 : 6)
         .padding(.horizontal, 6)
         .background(RowBackground(hovering: hovering))
         .onHover { hovering in withAnimation(.easeOut(duration: 0.12)) { self.hovering = hovering } }
@@ -434,6 +401,13 @@ private struct TaskRow: View {
             Divider()
             Button("Delete") { controller.remove(item) }
         }
+    }
+
+    /// "Added 3 days ago" for an unfinished task on today's list that was added on an earlier day.
+    private var waiting: String? {
+        guard list == .today, !item.isDone else { return nil }
+        let days = item.daysWaiting(asOf: controller.board.day, calendar: .autoupdatingCurrent)
+        return days < 1 ? nil : days == 1 ? "Added yesterday" : "Added \(days) days ago"
     }
 
     @ViewBuilder
@@ -544,7 +518,7 @@ private struct EditorField<Content: View>: View {
 
 // MARK: - Deleted row
 
-private struct DeletedRow: View {
+struct DeletedRow: View {
     let entry: DeletedItem
     @ObservedObject var controller: BoardController
     @State private var hovering = false

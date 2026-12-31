@@ -99,7 +99,7 @@ struct AwaySheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text(cur == nil ? "Welcome back" : "Change what you were doing").font(.system(size: 13)).foregroundStyle(skin.muted)
             Text("You were away \(Fmt.duration(gap.e - gap.s))").font(.system(size: 26, weight: .bold))
-            Text("\(Fmt.clock(gap.s)) – \(Fmt.clock(gap.e)) · \(Fmt.weekdayName(Fmt.key(epoch: gap.s))) \(Fmt.shortDate(Fmt.key(epoch: gap.s)))\(gap.ph > 60 ? " · \(Fmt.duration(gap.ph)) on iPhone" : "")")
+            Text("\(Fmt.clock(gap.s)) – \(Fmt.clock(gap.e)) · \(Fmt.weekdayName(Fmt.key(epoch: gap.s))) \(Fmt.shortDate(Fmt.key(epoch: gap.s)))")
                 .font(.system(size: 13)).foregroundStyle(skin.muted)
             SectionLabel(text: "What were you doing?")
             FlowRow(spacing: 8) {

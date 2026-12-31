@@ -6,8 +6,8 @@ import SwiftUI
 /// Free Icons8 icons: credited in Settings › About. Falls back to SF Symbols when the PNGs aren't
 /// bundled (e.g. `swift run`).
 enum AppIcon: String, CaseIterable {
-    case overview, insights, focus, habits, campaigns, deskbreak, aadat, limits, settings
-    case clock, walk, laptop, iphone, moon, pause, play, back, forward, close, check
+    case overview, insights, focus, habits, deskbreak, aadat, settings
+    case clock, walk, moon, pause, play, back, forward, close, check
 
     var fallbackSymbol: String {
         switch self {
@@ -15,15 +15,11 @@ enum AppIcon: String, CaseIterable {
         case .insights: return "chart.line.uptrend.xyaxis"
         case .focus: return "scope"
         case .habits: return "checkmark.square"
-        case .campaigns: return "flag"
         case .deskbreak: return "drop"
         case .aadat: return "checklist"
-        case .limits: return "bell"
         case .settings: return "gearshape"
         case .clock: return "clock"
         case .walk: return "figure.walk"
-        case .laptop: return "laptopcomputer"
-        case .iphone: return "iphone"
         case .moon: return "moon"
         case .pause: return "pause"
         case .play: return "play"
@@ -101,7 +97,7 @@ struct Icon: View {
 
 private extension AppIcon {
     var hasFilledSymbol: Bool {
-        [.habits, .campaigns, .deskbreak, .limits, .settings].contains(self)
+        [.habits, .deskbreak, .settings].contains(self)
     }
 }
 
@@ -112,10 +108,8 @@ extension Tab {
         case .insights: return .insights
         case .focus: return .focus
         case .habits: return .habits
-        case .campaigns: return .campaigns
         case .deskbreak: return .deskbreak
         case .aadat: return .aadat
-        case .limits: return .limits
         case .settings: return .settings
         }
     }

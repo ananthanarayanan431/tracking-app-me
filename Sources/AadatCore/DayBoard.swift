@@ -25,6 +25,12 @@ public struct TodoItem: Codable, Identifiable, Equatable, Sendable {
         self.createdAt = createdAt
         self.completedAt = completedAt
     }
+
+    /// Calendar days between the day the task was added and `day`; 0 if added that day or later.
+    public func daysWaiting(asOf day: Date, calendar: Calendar) -> Int {
+        let added = calendar.startOfDay(for: createdAt)
+        return max(0, calendar.dateComponents([.day], from: added, to: calendar.startOfDay(for: day)).day ?? 0)
+    }
 }
 
 /// A task that was deleted, kept for `DayBoard.deletedRetention` so it can be restored.

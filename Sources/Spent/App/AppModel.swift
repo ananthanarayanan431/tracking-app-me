@@ -11,15 +11,12 @@ final class AppModel {
     var tab: Tab = .overview
     var period: PeriodView = .day
     var anchor = Date()
-    var dev: DeviceFilter = .all
     var insightsWindow = 30
     var query = ""
     var detail: DetailTarget?
     var habitEntryTarget: HabitEntryTarget?
     var awayPrompt: Gap?
-    var campaignFormOpen = false
-    var editingCampaign: String?
-    var editingHabit: String?
+    var trackerForm: TrackerFormTarget?
     var toastText: String?
 
     // Persisted state
@@ -27,18 +24,14 @@ final class AppModel {
     var focus = FocusState()
     var focusLog: [FocusLog] = []
     var hlog: [String: [String: HabitEntry]] = [:]
-    var clog: [String: [String: CampaignMark]] = [:]
     var away: [AwayEntry] = []
-    var manual: [ManualPhone] = []
     var aiTexts: [String: String] = [:]
     var aiRunning: Set<String> = []
-    var phoneCustomPath = ""
 
     // Live state
     var current: Segment?
     var paused = false
     var daysAvail: Set<String> = []
-    var phone = PhoneImport.Result()
     var notificationsAllowed = false
     var shortcutOn = false
     var pendingGap: Gap?
@@ -49,13 +42,11 @@ final class AppModel {
     let companions = Companions()
     let tracker = Tracker()
     @ObservationIgnored var cache = SummaryCache()
-    @ObservationIgnored var limitFired: [String: [String: LimitFire]] = [:]
     @ObservationIgnored var remindersFired: [String: [String: Int]] = [:]
     @ObservationIgnored var awayPrompted: Set<Double> = []
     @ObservationIgnored var lastNudge: Double = 0
     @ObservationIgnored private var timers: [Timer] = []
     @ObservationIgnored private var toastTask: Task<Void, Never>?
-    @ObservationIgnored private var reloadTask: Task<Void, Never>?
     @ObservationIgnored private var hadCurrent = false
     @ObservationIgnored var todayCache: (key: String, rev: Int, mac: Summary)?
 
@@ -76,13 +67,9 @@ final class AppModel {
         }
         focusLog = Storage.read("focus.json", as: [FocusLog].self) ?? []
         hlog = Storage.read("habits.json", as: [String: [String: HabitEntry]].self) ?? [:]
-        clog = Storage.read("campaigns.json", as: [String: [String: CampaignMark]].self) ?? [:]
         away = Storage.read("away.json", as: [AwayEntry].self) ?? []
-        manual = Storage.read("phone-manual.json", as: [ManualPhone].self) ?? []
         aiTexts = Storage.read("ai.json", as: [String: String].self) ?? [:]
-        limitFired = Storage.read("alerts.json", as: [String: [String: LimitFire]].self) ?? [:]
         remindersFired = Storage.read("reminders.json", as: [String: [String: Int]].self) ?? [:]
-        phoneCustomPath = Storage.readText("phone-path")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if let fs = Storage.read("focus-state.json", as: FocusState.self) {
             focus = fs
         }
@@ -91,13 +78,6 @@ final class AppModel {
     }
 
     func start() {
-        // When App Store lookups learn new iPhone app names, re-read so they show up.
-        PhoneApps.onLearned = { [weak self] in
-            MainActor.assumeIsolated {
-                IconProvider.shared.retry()
-                self?.scheduleReload()
-            }
-        }
         tracker.onSample = { [weak self] seg in
             MainActor.assumeIsolated { self?.handleSample(seg) }
         }
@@ -124,21 +104,11 @@ final class AppModel {
         saveCache()
     }
 
-    /// Re-reads tracking files from disk: available days, iPhone log, pause flag.
+    /// Re-reads tracking files from disk: available days, pause flag.
     func loadBase() {
         daysAvail = Storage.availableDays()
         paused = Storage.exists("paused")
-        phone = PhoneImport.loadAll(custom: phoneCustomPath, allowNetwork: settings.privacy.logos)
         revision += 1
-    }
-
-    /// Coalesces bursts of reload requests into one.
-    func scheduleReload() {
-        reloadTask?.cancel()
-        reloadTask = Task {
-            try? await Task.sleep(for: .seconds(1))
-            if !Task.isCancelled { loadBase() }
-        }
     }
 
     private func handleSample(_ seg: Segment?) {
@@ -158,7 +128,6 @@ final class AppModel {
 
     private func every15s() {
         loadBase()
-        checkLimits()
         checkReminders()
         checkAway()
         saveCache()
@@ -208,7 +177,7 @@ final class AppModel {
 
     func enableNotifications() async {
         notificationsAllowed = await Notifier.shared.requestPermission()
-        if notificationsAllowed { notify("Notifications are on. Spent will tell you when you near a limit.") }
+        if notificationsAllowed { notify("Notifications are on. Spent will use them for reminders and focus sessions.") }
     }
 
     // MARK: Tracking controls
@@ -227,12 +196,6 @@ final class AppModel {
             saveSettings()
         }
     }
-}
-
-/// When a limit alert last fired today.
-struct LimitFire: Codable {
-    var w: Int?
-    var r: Double?
 }
 
 /// Per-day summaries for days before yesterday never change, so they're cached on disk.
@@ -259,6 +222,11 @@ enum DetailTarget: Hashable, Identifiable {
         case .prof(let n): return "prof:" + n
         }
     }
+}
+
+enum TrackerFormTarget: Hashable, Identifiable {
+    case new, edit(String)
+    var id: Self { self }
 }
 
 struct HabitEntryTarget: Hashable, Identifiable {

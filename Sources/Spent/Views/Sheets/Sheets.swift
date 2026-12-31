@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// Drill-down for one app, site, category or browser profile: totals, day by day,
-/// time of day, related sites/pages, its label and a quick daily limit.
+/// time of day, related sites/pages and its label.
 struct DetailSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.skin) private var skin
     @Environment(\.dismiss) private var dismiss
     var target: DetailTarget
-    @State private var limitMinutes = ""
 
     private var kind: String {
         switch target {
@@ -36,8 +35,8 @@ struct DetailSheet: View {
     var body: some View {
         let R = model.tab == .overview && model.period != .day ? model.currentRange : DayRange.lastN(30)
         let days = model.periodData(R)
-        let S = Summarizer.merge(days.map { $0.pick(model.dev) })
-        let ds = days.map { (k: $0.k, v: value($0.pick(model.dev))) }
+        let S = Summarizer.merge(days.map { $0.mac })
+        let ds = days.map { (k: $0.k, v: value($0.mac)) }
         let tot = ds.reduce(0) { $0 + $1.v }
         let active = max(1, ds.filter { $0.v > 0 }.count)
         let col = Color(hex: kind == "cat" ? (Classifier.categoryColors[name] ?? "#5f6878") : Palette.shared.color(name))
@@ -67,7 +66,6 @@ struct DetailSheet: View {
                         }, height: 120)
                 extra(S: S, tot: tot, col: col)
                 labelSection
-                if kind != "prof" { limitSection(tot: tot, active: active) }
             }
             .padding(26)
         }
@@ -146,29 +144,6 @@ struct DetailSheet: View {
         } else {
             SectionLabel(text: "Label")
             LabelRow(kind: kind, name: name, value: nil)
-        }
-    }
-
-    @ViewBuilder
-    private func limitSection(tot: Double, active: Int) -> some View {
-        SectionLabel(text: "Daily limit")
-        if let L = model.settings.limits.first(where: { $0.kind.rawValue == kind && $0.name == name }) {
-            Note("Limit set: \(Fmt.duration(L.min * 60)) a day. Change it on the Limits page.")
-        } else {
-            HStack {
-                TextField("30", text: $limitMinutes).spentField().frame(width: 80)
-                Button("Set daily limit (min)") {
-                    if let k = LimitKind(rawValue: kind), let m = Double(limitMinutes), m > 0 {
-                        model.setLimit(kind: k, name: name, minutes: m)
-                        model.checkLimits()
-                    }
-                }
-                .spentButton(.primary)
-            }
-            .onAppear {
-                let perDay = tot / Double(active) / 60
-                limitMinutes = "\(max(15, Int((perDay / 15).rounded()) * 15))"
-            }
         }
     }
 }

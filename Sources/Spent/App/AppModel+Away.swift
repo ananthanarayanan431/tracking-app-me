@@ -1,7 +1,7 @@
 import AppKit
 
-/// "You were away 42m — what were you doing?" Gaps in Mac activity (not explained by
-/// iPhone use) are logged as activities, which can tick habits.
+/// "You were away 42m — what were you doing?" Gaps in Mac activity
+/// are logged as activities, which can tick habits.
 extension AppModel {
     static func defaultActivities(habits: [Habit]) -> [Activity] {
         let defs: [(String, String, String)] = [
@@ -57,7 +57,7 @@ extension AppModel {
     func checkAway() {
         guard !paused, awayOn else { return }
         let k = Fmt.todayKey
-        let gs = gaps(mac: macSegments(k), phone: phoneSegments(k)).filter { awayEntry(for: $0.s) == nil }
+        let gs = gaps(macSegments(k)).filter { awayEntry(for: $0.s) == nil }
         guard let g = gs.last else { pendingGap = nil; return }
         let now = Date().timeIntervalSince1970
         pendingGap = now - g.e < 3 * Fmt.hour ? g : nil

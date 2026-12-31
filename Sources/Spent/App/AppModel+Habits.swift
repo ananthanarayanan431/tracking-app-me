@@ -10,7 +10,12 @@ struct HabitStats {
     var avgAt: Double?
 }
 
-/// Habits: tick-box or amount, with schedules, reminders and streaks.
+/// Numbers done days 1, 2, 3… in date order. Missed days never reset the count.
+func numberedDays(_ keys: some Sequence<String>) -> [String: Int] {
+    Dictionary(uniqueKeysWithValues: Set(keys).sorted().enumerated().map { ($1, $0 + 1) })
+}
+
+/// The Tracker (stored as "habits"): tick-box or amount, with schedules, reminders and streaks.
 extension AppModel {
     static let habitColors = ["#3ddc97", "#6ea8ff", "#ffc46b", "#b794ff", "#ff8a65", "#4dd4e8", "#f78fc3", "#9be15d"]
 
@@ -36,6 +41,17 @@ extension AppModel {
     }
 
     func isDone(_ h: Habit, _ key: String) -> Bool { isDone(h, entry(h.id, key)) }
+
+    /// Every done day with its place in the running count.
+    func dayNumbers(_ h: Habit) -> [String: Int] {
+        numberedDays(hlog.keys.filter { isDone(h, $0) })
+    }
+
+    /// Scheduled for today and not done yet.
+    var trackerDue: Int {
+        let k = Fmt.todayKey
+        return habits.filter { $0.scheduled(k) && !isDone($0, k) }.count
+    }
 
     func habitStats(_ h: Habit) -> HabitStats {
         var st = HabitStats()
@@ -118,7 +134,7 @@ extension AppModel {
     func deleteHabit(_ id: String) {
         settings.habits.removeAll { $0.id == id }
         saveSettings()
-        toast("Habit deleted")
+        toast("Tracker deleted")
     }
 
     /// Notifies once a day for each scheduled habit not done by its reminder time.

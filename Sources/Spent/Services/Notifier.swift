@@ -1,7 +1,7 @@
 import Foundation
 import UserNotifications
 
-/// Mac notifications for limits, reminders and focus sessions. Only works inside the
+/// Mac notifications for reminders and focus sessions. Only works inside the
 /// bundled .app (UNUserNotificationCenter needs a bundle identifier); under `swift run`
 /// callers fall back to in-app toasts.
 @MainActor

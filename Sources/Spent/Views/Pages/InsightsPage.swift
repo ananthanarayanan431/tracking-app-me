@@ -19,9 +19,9 @@ struct InsightsData {
         win = m.insightsWindow
         let cur = m.periodData(DayRange.lastN(win))
         let prev = m.periodData(DayRange.lastN(win, offset: win))
-        days = cur.map { ($0.k, $0.pick(m.dev)) }
+        days = cur.map { ($0.k, $0.mac) }
         S = Summarizer.merge(days.map(\.s))
-        Sp = Summarizer.merge(prev.map { $0.pick(m.dev) })
+        Sp = Summarizer.merge(prev.map { $0.mac })
         prevCount = max(prev.count, 1)
         let n = Double(max(days.count, 1))
 
@@ -154,16 +154,16 @@ struct InsightsPage: View {
                     RankList(entries: d.S.c.sortedDesc, total: d.S.t, kind: "cat") { model.detail = .cat($0) }
                 }
             }
-            AISummaryCard(title: "AI coach", key: "i|\(d.win)|\(model.dev.rawValue)|\(Fmt.todayKey)", button: "Analyse my habits",
+            AISummaryCard(title: "AI coach", key: "i|\(d.win)|\(Fmt.todayKey)", button: "Analyse my habits",
                           placeholder: "Claude looks at your last \(d.win) days: trends, habits by weekday and hour, what grew or shrank, and gives you a short plan.") {
                 let I = d
                 let changes = I.changes.map { "\($0.app) \(Int($0.before / 60))→\(Int($0.now / 60)) min" }.joined(separator: "; ")
                 return """
-                You are a thoughtful habit coach reading someone's own screen-time data for the last \(I.win) days (\(model.deviceText)). Average \(Int(I.S.t / n / 60)) min/day; previous \(I.win) days averaged \(Int(I.Sp.t / Double(I.prevCount) / 60)) min/day.
+                You are a thoughtful habit coach reading someone's own screen-time data for the last \(I.win) days (Mac only). Average \(Int(I.S.t / n / 60)) min/day; previous \(I.win) days averaged \(Int(I.Sp.t / Double(I.prevCount) / 60)) min/day.
                 \(model.aiBase(I.S, keys: I.days.map(\.k)))
                 Average by weekday: \(I.wdAvg.map { "\($0.0) \(Int($0.1 / 60))m" }.joined(separator: ", ")). Late night (23-03) \(Int(I.late / 60)) min/day.
                 Biggest per-day changes: \(changes.isEmpty ? "none" : changes).
-                Write: 2 sentences on the overall trend, 4 lines starting with "• " on habits (weekday, time of day, what grew/shrank, focus), then a 3-step plan for next week as lines starting with "→ ", each concrete (a limit, a goal, a focus block). Use real numbers. Plain text, under 220 words.
+                Write: 2 sentences on the overall trend, 4 lines starting with "• " on habits (weekday, time of day, what grew/shrank, focus), then a 3-step plan for next week as lines starting with "→ ", each concrete (a goal, a focus block). Use real numbers. Plain text, under 220 words.
                 """
             }
         }

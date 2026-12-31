@@ -1,24 +1,21 @@
 import Foundation
 
 enum Tab: String, CaseIterable, Identifiable {
-    case overview, insights, focus, habits, campaigns, deskbreak, aadat, limits, settings
+    case overview, insights, focus, habits, deskbreak, aadat, settings
     var id: String { rawValue }
     var title: String {
         switch self {
         case .overview: return "Overview"
         case .insights: return "Insights"
         case .focus: return "Focus"
-        case .habits: return "Habits"
-        case .campaigns: return "Campaigns"
+        case .habits: return "Tracker"
         case .deskbreak: return "DeskBreak"
         case .aadat: return "Aadat · Tasks"
-        case .limits: return "Limits & alerts"
         case .settings: return "Settings"
         }
     }
     var navTitle: String {
         switch self {
-        case .limits: return "Limits"
         case .aadat: return "Aadat"
         default: return title
         }
@@ -29,10 +26,8 @@ enum Tab: String, CaseIterable, Identifiable {
         case .insights: return "chart.line.uptrend.xyaxis"
         case .focus: return "scope"
         case .habits: return "checkmark.square"
-        case .campaigns: return "flag"
         case .deskbreak: return "drop"
         case .aadat: return "checklist"
-        case .limits: return "bell"
         case .settings: return "gearshape"
         }
     }
@@ -42,18 +37,6 @@ enum PeriodView: String, CaseIterable, Identifiable {
     case day, week, month, year
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
-}
-
-enum DeviceFilter: String, CaseIterable, Identifiable {
-    case all, mac, phone
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .all: return "All"
-        case .mac: return "Mac"
-        case .phone: return "iPhone"
-        }
-    }
 }
 
 /// A span of days. `keys` stops at today; `all` covers the whole period.
@@ -122,14 +105,5 @@ struct DayRange {
 struct DayData: Identifiable {
     var k: String
     var mac: Summary
-    var ph: Summary
     var id: String { k }
-
-    func pick(_ dev: DeviceFilter) -> Summary {
-        switch dev {
-        case .mac: return mac
-        case .phone: return ph
-        case .all: return Summarizer.merge([mac, ph])
-        }
-    }
 }

@@ -61,13 +61,6 @@ struct MenuBarContent: View {
             Divider()
         }
 
-        let active = model.campaigns.filter { model.campaignStats($0).state == .active }
-        ForEach(active) { c in
-            let st = model.campaignStats(c)
-            Toggle("Campaign: \(c.name) (day \(st.dayN)/\(c.days))", isOn: Binding(
-                get: { st.todayDone }, set: { _ in model.toggleCampaign(c.id, k) }))
-        }
-
         let todays = model.habits.filter { $0.scheduled(k) }
         ForEach(todays) { h in
             if h.kind == .number {
@@ -80,7 +73,7 @@ struct MenuBarContent: View {
                 Toggle(h.name, isOn: Binding(get: { model.isDone(h, k) }, set: { _ in model.toggleHabit(h.id, k) }))
             }
         }
-        if !active.isEmpty || !todays.isEmpty { Divider() }
+        if !todays.isEmpty { Divider() }
 
         Button("Open Spent") { MainWindow.show() }
         Button(model.paused ? "Resume tracking" : "Pause tracking") { model.togglePause() }

@@ -44,14 +44,6 @@
         "id": "40902",
         "pack": "ios_filled"
       },
-      "campaigns": {
-        "id": "2754",
-        "pack": "ios7"
-      },
-      "campaigns-filled": {
-        "id": "2755",
-        "pack": "ios_filled"
-      },
       "deskbreak": {
         "id": "1946",
         "pack": "ios7"
@@ -68,14 +60,6 @@
         "id": "11266",
         "pack": "ios_filled"
       },
-      "limits": {
-        "id": "11642",
-        "pack": "ios7"
-      },
-      "limits-filled": {
-        "id": "11668",
-        "pack": "ios_filled"
-      },
       "settings": {
         "id": "364",
         "pack": "ios7"
@@ -90,14 +74,6 @@
       },
       "walk": {
         "id": "2244",
-        "pack": "ios7"
-      },
-      "laptop": {
-        "id": "2884",
-        "pack": "ios7"
-      },
-      "iphone": {
-        "id": "61197",
         "pack": "ios7"
       },
       "moon": {

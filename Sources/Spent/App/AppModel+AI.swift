@@ -28,15 +28,13 @@ extension AppModel {
         return out
     }
 
-    var deviceText: String { dev == .all ? "Mac + iPhone" : dev.label }
-
     func overviewPrompt(_ d: OverviewData) -> String {
         let S = d.S
         let per = period == .day
             ? S.h.enumerated().map { "\($0)h \(Int($1 / 60))m" }.joined(separator: ", ")
-            : d.days.map { "\($0.k): \(Int($0.pick(dev).t / 60)) min" }.joined(separator: ", ")
+            : d.days.map { "\($0.k): \(Int($0.mac.t / 60)) min" }.joined(separator: ", ")
         return """
-        You are a candid, kind analyst of someone's own screen-time data. Period: \(period.rawValue) "\(d.range.label)" (\(deviceText)). Total \(Int(S.t / 60)) min.
+        You are a candid, kind analyst of someone's own screen-time data. Period: \(period.rawValue) "\(d.range.label)" (Mac only). Total \(Int(S.t / 60)) min.
         \(aiBase(S, keys: d.range.keys))
         \(period == .day ? "Minutes per hour" : "Minutes per day"): \(per).
         Write one short paragraph (3-4 sentences) on how the time was spent, then 3 lines starting with "• " on notable patterns, then 2 lines starting with "→ " with specific, practical suggestions. Use the real numbers. Plain text, under 170 words.
