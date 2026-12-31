@@ -44,21 +44,18 @@ struct SpanRow: Layout {
     }
 }
 
-/// "Your day on tape": one lane per device plus an Away lane, positioned across 24 hours.
+/// "Your day on tape": a Mac lane plus an Away lane, positioned across 24 hours.
 struct DayTape: View {
     @Environment(\.skin) private var skin
     var dayStart: Double
     var sessions: [Session]
-    var showMac: Bool
-    var showPhone: Bool
     var gaps: [Gap]
     var awayFor: (Double) -> AwayEntry?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if showMac { lane("Mac", items: sessions.filter { $0.dev == .mac }) }
-            if showPhone { lane("iPhone", items: sessions.filter { $0.dev == .phone }) }
-            if !gaps.isEmpty, showMac { awayLane }
+            lane("Mac", items: sessions)
+            if !gaps.isEmpty { awayLane }
             HStack(spacing: 0) {
                 Color.clear.frame(width: 52)
                 GeometryReader { geo in

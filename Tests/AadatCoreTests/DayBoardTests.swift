@@ -25,6 +25,15 @@ struct DayBoardTests {
         #expect(board.doneCount == 0)
     }
 
+    @Test("Days waiting counts calendar days, not 24-hour periods")
+    func daysWaiting() {
+        let item = TodoItem(title: "A", createdAt: date(10, 23, 50))
+        #expect(item.daysWaiting(asOf: date(10, 0), calendar: calendar) == 0)
+        #expect(item.daysWaiting(asOf: date(11, 0), calendar: calendar) == 1)
+        #expect(item.daysWaiting(asOf: date(13, 0), calendar: calendar) == 3)
+        #expect(item.daysWaiting(asOf: date(9, 0), calendar: calendar) == 0)
+    }
+
     @Test("Done tasks stay on today's list and count as done")
     func doneStays() {
         var board = DayBoard.empty(now: date(10, 9), calendar: calendar)

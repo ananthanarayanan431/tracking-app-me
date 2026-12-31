@@ -36,6 +36,11 @@ struct RootView: View {
                 .environment(model)
                 .environment(\.skin, skin)
         }
+        .sheet(item: $model.trackerForm) { t in
+            TrackerFormSheet(target: t)
+                .environment(model)
+                .environment(\.skin, skin)
+        }
         .sheet(item: $model.awayPrompt) { gap in
             AwaySheet(gap: gap)
                 .environment(model)
@@ -58,11 +63,9 @@ struct RootView: View {
         case .overview: OverviewPage()
         case .insights: InsightsPage()
         case .focus: FocusPage()
-        case .habits: HabitsPage()
-        case .campaigns: CampaignsPage()
+        case .habits: TrackerPage()
         case .deskbreak: DeskBreakPage()
         case .aadat: AadatPage()
-        case .limits: LimitsPage()
         case .settings: SettingsPage()
         }
     }
@@ -129,8 +132,7 @@ struct Sidebar: View {
 
     private func badge(_ t: Tab) -> Int? {
         switch t {
-        case .campaigns: return model.campaignsDue
-        case .limits: return model.limitsOver
+        case .habits: return model.trackerDue
         default: return nil
         }
     }
@@ -213,12 +215,10 @@ struct TopBar: View {
                     Button { model.stepPeriod(1) } label: { Icon(.forward, size: 14) }.spentButton(.ghost, compact: true)
                         .disabled(model.currentRange.end > Date())
                 }
-                deviceSeg
             case .insights:
                 Seg(options: [(7, "7 days"), (30, "30 days"), (90, "90 days"), (365, "1 year")], selection: $model.insightsWindow)
-                deviceSeg
-            case .campaigns:
-                Button("+ New campaign") { model.campaignFormOpen = true; model.editingCampaign = nil }.spentButton(.accent)
+            case .habits:
+                Button("+ New tracker") { model.trackerForm = .new }.spentButton(.accent)
             default:
                 EmptyView()
             }
@@ -226,11 +226,6 @@ struct TopBar: View {
         .padding(.horizontal, 28)
         .padding(.top, 38)
         .padding(.bottom, 18)
-    }
-
-    private var deviceSeg: some View {
-        @Bindable var model = model
-        return Seg(options: DeviceFilter.allCases.map { ($0, $0.label) }, selection: $model.dev)
     }
 }
 

@@ -1,22 +1,19 @@
 import SwiftUI
 
 struct SettingsPage: View {
+    @Environment(AppModel.self) private var model
+
     var body: some View {
         VStack(spacing: 16) {
             AppearanceCard()
-            SpanRow(spans: [1, 1]) {
-                TrackerCard()
-                PhoneCard()
-            }
+            TrackerCard()
             LabelsCard()
             SpanRow(spans: [7, 5]) {
                 AwaySettingsCard()
                 PrivacyCard()
             }
-            SpanRow(spans: [1, 1]) {
-                ManualPhoneCard()
-                DataCard()
-            }
+            if model.companions.aadat != nil { AadatCard() }
+            DataCard()
         }
     }
 }
@@ -128,94 +125,17 @@ private struct TrackerCard: View {
     }
 }
 
-// MARK: iPhone
+// MARK: Aadat
 
-private struct PhoneCard: View {
+private struct AadatCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.skin) private var skin
-    @State private var path = ""
-    @State private var showShortcuts = false
 
     var body: some View {
         Card {
-            CardHeader(title: "iPhone")
-            status
-            Note("Spent reads the iPhone app usage that Screen Time syncs to this Mac: every app, automatically, nothing to install on the phone and nothing is blocked. Today’s numbers arrive in batches, so they can lag a few hours behind; past days fill in completely.")
-            switch model.phone.screenTime {
-            case .noAccess:
-                VStack(alignment: .leading, spacing: 6) {
-                    step(1, "Click the button below, then + and choose Spent from your Applications folder.")
-                    step(2, "Turn Spent’s switch on, then quit and reopen Spent.")
-                }
-                HStack {
-                    Button("Open Full Disk Access settings") {
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")!)
-                    }
-                    .spentButton(.accent)
-                    Button("Check again") { model.loadBase() }.spentButton()
-                }
-            case .noDevices:
-                VStack(alignment: .leading, spacing: 6) {
-                    step(1, "iPhone: Settings › Screen Time › turn on Share Across Devices.")
-                    step(2, "Mac: System Settings › Screen Time › turn on Share across devices (same Apple ID).")
-                    step(3, "Wait a while for the first sync, then click Check again.")
-                }
-                Button("Check again") { model.loadBase() }.spentButton()
-            default:
-                EmptyView()
-            }
-            DisclosureGroup(isExpanded: $showShortcuts) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Note("Optional: a Shortcuts automation per app writes open/close times to iCloud Drive straight away. Spent uses it only for the time after the last Screen Time sync, so nothing is counted twice.")
-                    ForEach(Array([
-                        "On iPhone: Shortcuts › Automation › New Automation › App.",
-                        "Pick an app, tick Is Opened and Is Closed, choose Run Immediately, then New Blank Automation.",
-                        "Add Format Date (Current Date, ISO 8601, include time).",
-                        "Add Text: Formatted Date|AppName",
-                        "Add Append to Text File → Spent/phone.txt, Make New Line on.",
-                    ].enumerated()), id: \.offset) { i, t in step(i + 1, t) }
-                    if model.phone.shortcutEvents > 0 {
-                        Text("Shortcuts log: \(model.phone.shortcutEvents) lines").font(.system(size: 12)).foregroundStyle(skin.good)
-                    }
-                    HStack {
-                        TextField("Custom path to phone.txt (optional)", text: $path).spentField()
-                        Button("Save") {
-                            model.phoneCustomPath = path.trimmingCharacters(in: .whitespaces)
-                            Storage.writeText("phone-path", model.phoneCustomPath)
-                            model.loadBase()
-                        }
-                        .spentButton()
-                    }
-                }
-                .padding(.top, 6)
-            } label: {
-                Text("Same-day top-up with Shortcuts (optional)").font(.system(size: 13, weight: .medium))
-            }
+            CardHeader(title: "Aadat")
+            Note("Aadat runs inside Spent. Its separate app stays closed while this is on.")
+            Button("Use the separate app instead") { model.companions.handBack(.aadat) }.spentButton()
         }
-        .onAppear { path = model.phoneCustomPath }
-    }
-
-    @ViewBuilder private var status: some View {
-        switch model.phone.screenTime {
-        case .ok(_, let events, let last):
-            (Text("● Connected via Screen Time").foregroundStyle(skin.good).bold()
-                + Text(" · \(events.formatted()) events\(last.map { ", synced up to " + Date(timeIntervalSince1970: $0).formatted(date: .abbreviated, time: .shortened) } ?? "")"))
-                .font(.system(size: 14))
-        case .noAccess:
-            Text("Spent needs Full Disk Access to read iPhone usage").foregroundStyle(skin.warn).bold().font(.system(size: 14))
-        case .noDevices:
-            Text("No iPhone data synced to this Mac yet").foregroundStyle(skin.warn).bold().font(.system(size: 14))
-        case .unreadable(let why):
-            Text("iPhone data couldn’t be read: \(why)").foregroundStyle(skin.bad).bold().font(.system(size: 14))
-        }
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 8) {
-            Text("\(n).").foregroundStyle(skin.muted).frame(width: 18, alignment: .trailing)
-            Text(text)
-        }
-        .font(.system(size: 13))
     }
 }
 
@@ -227,14 +147,14 @@ private struct LabelsCard: View {
 
     var body: some View {
         let _ = model.revision
-        let M = Summarizer.merge(model.periodData(DayRange.lastN(30)).map { $0.pick(.all) })
+        let M = Summarizer.merge(model.periodData(DayRange.lastN(30)).map { $0.mac })
         let items: [(kind: String, name: String, v: Double)] =
             M.bp.sortedDesc.map { ("prof", $0.key, $0.value) }
             + M.a.sortedDesc.prefix(30).map { ("app", $0.key, $0.value) }
             + M.d.sortedDesc.prefix(30).map { ("site", $0.key, $0.value) }
         Card {
             CardHeader(title: "Labels", sub: "Your top apps and sites from the last 30 days")
-            Note("Choose a category and whether it counts as productive, neutral or distracting. This drives the focus score, goals and category limits.")
+            Note("Choose a category and whether it counts as productive, neutral or distracting. This drives the focus score and goals.")
             if items.isEmpty {
                 EmptyNote("Nothing tracked yet.")
             } else {
@@ -348,7 +268,7 @@ private struct AwaySettingsCard: View {
     var body: some View {
         Card {
             CardHeader(title: "Away from the screen")
-            Note("When you come back after a long break, Spent asks what you were doing. Link an activity to a habit and logging it ticks the habit too.")
+            Note("When you come back after a long break, Spent asks what you were doing. Link an activity to a tracker and logging it ticks that too.")
             Toggle("Ask me when I come back", isOn: Binding(get: { model.awayOn }, set: { model.settings.awayOn = $0; model.saveSettings() }))
                 .toggleStyle(.switch)
             Toggle("Bring Spent to the front to ask", isOn: Binding(get: { model.settings.awayPop != false }, set: { model.settings.awayPop = $0; model.saveSettings() }))
@@ -367,7 +287,7 @@ private struct AwaySettingsCard: View {
                     Text(a.name).fontWeight(.semibold)
                     Spacer()
                     Picker("", selection: Binding(get: { a.habit }, set: { model.linkActivity(a.id, habit: $0) })) {
-                        Text("No habit").tag("")
+                        Text("No tracker").tag("")
                         ForEach(model.habits) { Text("Ticks: \($0.name)").tag($0.id) }
                     }
                     .labelsHidden().frame(width: 200)
@@ -377,7 +297,7 @@ private struct AwaySettingsCard: View {
             }
             HStack(alignment: .bottom, spacing: 10) {
                 Labeled(label: "New activity") { TextField("Swim", text: $newName).spentField() }
-                Labeled(label: "Ticks habit") {
+                Labeled(label: "Ticks tracker") {
                     Picker("", selection: $newHabit) {
                         Text("None").tag("")
                         ForEach(model.habits) { Text($0.name).tag($0.id) }
@@ -410,7 +330,7 @@ private struct PrivacyCard: View {
             CardHeader(title: "Privacy") {
                 Text("● Private to you").font(.system(size: 12, weight: .medium)).foregroundStyle(skin.good)
             }
-            Note("Spent runs only on this MacBook. Your history, habits, campaigns and away log live in ~/.spent and are never uploaded.")
+            Note("Spent runs only on this MacBook. Your history, tracker and away log live in ~/.spent and are never uploaded.")
             Toggle(isOn: Binding(get: { model.settings.privacy.ai }, set: { model.settings.privacy.ai = $0; model.saveSettings(); model.toast("Privacy setting saved") })) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("AI summaries")
@@ -425,8 +345,8 @@ private struct PrivacyCard: View {
                 model.toast("Privacy setting saved")
             })) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Website logos and iPhone app names")
-                    Note("Asks Google for a site’s icon, and Apple’s App Store for an iPhone app’s name and icon, once each. Off = only logos of apps on this Mac")
+                    Text("Website logos")
+                    Note("Fetches each site’s icon from the web once. Off = only logos of apps on this Mac")
                 }
             }
             .toggleStyle(.switch)
@@ -443,54 +363,6 @@ private struct PrivacyCard: View {
                 if hasKey {
                     Button("Remove") { Keychain.setAPIKey(nil); hasKey = false; model.toast("API key removed") }.spentButton(.ghost, compact: true)
                 }
-            }
-        }
-    }
-}
-
-// MARK: Manual iPhone time
-
-private struct ManualPhoneCard: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.skin) private var skin
-    @State private var date = Date()
-    @State private var app = ""
-    @State private var minutes = ""
-
-    var body: some View {
-        Card {
-            CardHeader(title: "Add iPhone time by hand")
-            Note("For apps without an automation, copy the numbers from Settings › Screen Time.")
-            HStack(spacing: 8) {
-                DatePicker("", selection: $date, displayedComponents: .date).labelsHidden().datePickerStyle(.field)
-                TextField("App, e.g. Instagram", text: $app).spentField()
-                TextField("Minutes", text: $minutes).spentField().frame(width: 80)
-                Button("Add") {
-                    let a = app.trimmingCharacters(in: .whitespaces)
-                    guard !a.isEmpty, let m = Double(minutes), m > 0 else { return }
-                    model.manual.append(ManualPhone(date: Fmt.key(date), app: a, min: m))
-                    Storage.write("phone-manual.json", model.manual)
-                    model.revision += 1
-                    app = ""; minutes = ""
-                    model.toast("Added")
-                }
-                .spentButton(.primary)
-            }
-            ForEach(Array(model.manual.enumerated().reversed().prefix(6)), id: \.offset) { i, m in
-                HStack(spacing: 10) {
-                    IconView(kind: "app", name: m.app, size: 20)
-                    Text(m.app)
-                    Text(m.date).font(.system(size: 12)).foregroundStyle(skin.muted)
-                    Spacer()
-                    Text(Fmt.duration(m.min * 60)).fontWeight(.semibold)
-                    Button("Remove") {
-                        model.manual.remove(at: i)
-                        Storage.write("phone-manual.json", model.manual)
-                        model.revision += 1
-                    }
-                    .spentButton(.ghost, compact: true)
-                }
-                .font(.system(size: 13))
             }
         }
     }

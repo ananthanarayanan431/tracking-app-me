@@ -196,34 +196,42 @@ private struct AadatDashboard: View {
     @Environment(\.skin) private var skin
 
     var body: some View {
-        let b = controller.board
-        VStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 16) {
+            progress
+            if let error = controller.lastError {
+                Label(error, systemImage: "exclamationmark.triangle.fill")
+                    .font(.system(size: 13)).foregroundStyle(skin.warn)
+            }
             SpanRow(spans: [7, 5]) {
-                Card(padding: 22) {
-                    AadatKit.MenuContentView(controller: controller, embedded: true)
+                Card {
+                    BoardColumn(controller: controller, list: .today, autofocus: true)
+                    Spacer(minLength: 0)
                 }
                 Card {
-                    CardHeader(title: "Summary")
-                    HStack(spacing: 18) {
-                        ScoreRing(value: b.totalCount > 0 ? Int(Double(b.doneCount) / Double(b.totalCount) * 100) : nil,
-                                  size: 104, label: "done today", color: skin.acc)
-                        VStack(alignment: .leading, spacing: 6) {
-                            stat("\(b.doneCount)/\(b.totalCount)", "tasks done today")
-                            stat("\(b.tomorrow.count)", "waiting for tomorrow")
-                            stat("\(b.deleted.count)", "recently deleted")
-                        }
-                    }
-                    Note("At midnight done tasks clear, unfinished ones carry over and tomorrow’s join today, even if the Mac was asleep.")
+                    BoardColumn(controller: controller, list: .tomorrow)
+                    Spacer(minLength: 0)
+                    DeletedSection(controller: controller)
                 }
             }
-            HandBackRow(kind: .aadat)
         }
     }
 
-    private func stat(_ v: String, _ l: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(v).font(.system(size: 18, weight: .bold)).monospacedDigit()
-            Text(l).font(.system(size: 12)).foregroundStyle(skin.muted)
+    private var progress: some View {
+        let b = controller.board
+        let allDone = b.totalCount > 0 && b.doneCount == b.totalCount
+        return HStack(spacing: 14) {
+            Text(b.day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .font(.system(size: 14)).foregroundStyle(skin.muted)
+            Spacer(minLength: 12)
+            if b.totalCount > 0 {
+                Text(allDone ? "All \(b.totalCount) done" : "\(b.doneCount) of \(b.totalCount) done")
+                    .font(.system(size: 14, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(allDone ? skin.good : skin.ink)
+                Meter(fraction: Double(b.doneCount) / Double(b.totalCount), color: allDone ? skin.good : skin.acc)
+                    .frame(width: 180)
+                    .animation(.easeOut(duration: 0.3), value: b.doneCount)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }

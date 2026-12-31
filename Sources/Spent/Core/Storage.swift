@@ -3,7 +3,7 @@ import Foundation
 /// Everything Spent keeps lives in ~/.spent:
 ///   data/YYYY-MM-DD.tsv   one line per segment: start, end, app, domain, title, profile
 ///   current.tsv           the segment being recorded right now
-///   *.json                settings, habits, campaigns, focus log, away log, caches
+///   *.json                settings, habits, focus log, away log, caches
 enum Storage {
     static let root: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".spent")
     static let dataDir = root.appendingPathComponent("data")
@@ -55,15 +55,14 @@ enum Storage {
         return Set(names.filter { $0.hasSuffix(".tsv") }.map { String($0.prefix(10)) })
     }
 
-    static func parseTSV(_ text: String, device: Device = .mac) -> [Segment] {
+    static func parseTSV(_ text: String) -> [Segment] {
         text.split(separator: "\n", omittingEmptySubsequences: true).compactMap { line in
             let a = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard a.count >= 3, !a[2].isEmpty, let s = Double(a[0]), let e = Double(a[1]), e > s else { return nil }
             return Segment(s: s, e: e, app: a[2],
                            dom: a.count > 3 ? a[3] : "",
                            title: a.count > 4 ? a[4] : "",
-                           prof: a.count > 5 ? a[5] : "",
-                           dev: device)
+                           prof: a.count > 5 ? a[5] : "")
         }
     }
 

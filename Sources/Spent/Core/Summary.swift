@@ -44,12 +44,12 @@ enum Summarizer {
     static func sessions(_ segs: [Segment]) -> [Session] {
         var out: [Session] = []
         for g in segs.sorted(by: { $0.s < $1.s }) {
-            if var p = out.last, p.app == g.app, p.dom == g.dom, p.prof == g.prof, p.dev == g.dev, g.s - p.e <= 10 {
+            if var p = out.last, p.app == g.app, p.dom == g.dom, p.prof == g.prof, g.s - p.e <= 10 {
                 p.e = max(p.e, g.e)
                 if !g.title.isEmpty, !p.titles.contains(g.title) { p.titles.append(g.title) }
                 out[out.count - 1] = p
             } else {
-                out.append(Session(s: g.s, e: g.e, app: g.app, dom: g.dom, prof: g.prof, dev: g.dev,
+                out.append(Session(s: g.s, e: g.e, app: g.app, dom: g.dom, prof: g.prof,
                                    titles: g.title.isEmpty ? [] : [g.title]))
             }
         }

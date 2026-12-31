@@ -5,8 +5,6 @@ struct OverviewData {
     var range: DayRange
     var days: [DayData]
     var S: Summary
-    var Smac: Summary
-    var Sph: Summary
     var Sprev: Summary
     var daySegs: [Segment] = []
     var gaps: [Gap] = []
@@ -16,15 +14,12 @@ struct OverviewData {
         _ = m.revision
         range = m.currentRange
         days = m.periodData(range)
-        S = Summarizer.merge(days.map { $0.pick(m.dev) })
-        Smac = Summarizer.merge(days.map(\.mac))
-        Sph = Summarizer.merge(days.map(\.ph))
+        S = Summarizer.merge(days.map { $0.mac })
         let prev = DayRange.period(m.period, anchor: DayRange.shift(m.period, m.anchor, by: -1))
-        Sprev = Summarizer.merge(m.periodData(prev).map { $0.pick(m.dev) })
+        Sprev = Summarizer.merge(m.periodData(prev).map { $0.mac })
         if m.period == .day, let k = range.keys.first {
-            let mac = m.macSegments(k), ph = m.phoneSegments(k)
-            daySegs = (m.dev != .phone ? mac : []) + (m.dev != .mac ? ph : [])
-            gaps = m.awayOn ? m.gaps(mac: mac, phone: ph) : []
+            daySegs = m.macSegments(k)
+            gaps = m.awayOn ? m.gaps(daySegs) : []
         }
         // Assign palette colours biggest-first so the top app gets the first colour.
         for (a, _) in S.a.sortedDesc { _ = Palette.shared.color(a) }
@@ -61,9 +56,9 @@ struct OverviewPage: View {
             if model.period == .day, let k = d.range.keys.first, !d.gaps.isEmpty {
                 AwaySection(key: k, gaps: d.gaps)
             }
-            if d.range.label == "Today" { TodayHabitsAndCampaigns() }
+            if d.range.label == "Today" { TodayTracker() }
             StatsCard(d: d)
-            AISummaryCard(title: "AI summary", key: "o|\(model.period.rawValue)|\(Fmt.key(d.range.start))|\(model.dev.rawValue)",
+            AISummaryCard(title: "AI summary", key: "o|\(model.period.rawValue)|\(Fmt.key(d.range.start))",
                           button: "Write summary",
                           placeholder: "Claude reads this period’s numbers and tells you what stands out, plus two practical suggestions.") {
                 model.overviewPrompt(d)
@@ -111,10 +106,6 @@ private struct HeroCard: View {
                 Spacer()
                 ScoreRing(value: S.score, size: 112)
             }
-            HStack(spacing: 10) {
-                deviceTile(.laptop, Fmt.duration(d.Smac.t), "Mac")
-                deviceTile(.iphone, Fmt.duration(d.Sph.t), "iPhone")
-            }
             KindBar(summary: S)
             HStack(spacing: 10) { ForEach(minis.indices, id: \.self) { i in mini(minis[i]) } }
         }
@@ -127,22 +118,9 @@ private struct HeroCard: View {
             return [(S.f > 0 ? Fmt.clock(S.f) : "–", "First active", nil), (S.l > 0 ? Fmt.clock(S.l) : "–", "Last active", nil),
                     (topApp, "Top app", "app")]
         }
-        let active = max(1, d.days.filter { $0.pick(model.dev).t > 0 }.count)
+        let active = max(1, d.days.filter { $0.mac.t > 0 }.count)
         return [(Fmt.duration(S.t / Double(active)), "Daily average", nil), (topApp, "Top app", "app"),
                 (S.d.sortedDesc.first?.key ?? "–", "Top site", "site")]
-    }
-
-    private func deviceTile(_ icon: AppIcon, _ value: String, _ label: String) -> some View {
-        HStack(spacing: 10) {
-            Icon(icon, size: 22).foregroundStyle(skin.muted).frame(width: 24)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value).font(.system(size: 16, weight: .semibold))
-                Text(label).font(.system(size: 11)).foregroundStyle(skin.muted)
-            }
-            Spacer()
-        }
-        .padding(10)
-        .background(skin.panel2, in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func mini(_ m: (String, String, String?)) -> some View {
@@ -179,12 +157,12 @@ private struct ChartCard: View {
             switch model.period {
             case .day:
                 DayTape(dayStart: d.range.start.timeIntervalSince1970, sessions: Summarizer.sessions(d.daySegs),
-                        showMac: model.dev != .phone, showPhone: model.dev != .mac, gaps: d.gaps,
+                        gaps: d.gaps,
                         awayFor: { model.awayEntry(for: $0) })
                 SectionLabel(text: "Hour by hour")
                 hourColumns(topApps)
             case .year:
-                let vals = Dictionary(uniqueKeysWithValues: d.days.map { ($0.k, $0.pick(model.dev).t) })
+                let vals = Dictionary(uniqueKeysWithValues: d.days.map { ($0.k, $0.mac.t) })
                 YearHeatmap(keys: d.range.all, values: vals)
                 SectionLabel(text: "Month by month")
                 let months = (1...12).map { m in
@@ -219,7 +197,7 @@ private struct ChartCard: View {
         let byKey = Dictionary(uniqueKeysWithValues: d.days.map { ($0.k, $0) })
         let narrow = d.range.all.count > 12
         let bars = d.range.all.enumerated().map { i, k -> ColumnBar in
-            let s = byKey[k]?.pick(model.dev) ?? Summary()
+            let s = byKey[k]?.mac ?? Summary()
             var parts = topApps.map { (Color(hex: Palette.shared.color($0)), s.a[$0] ?? 0) }
             parts.append((Color(hex: "#5f6878"), max(0, s.t - parts.reduce(0) { $0 + $1.1 })))
             return ColumnBar(id: i, total: s.t, parts: parts, tip: "\(Fmt.shortDate(k)) · \(Fmt.duration(s.t))")
@@ -299,7 +277,7 @@ private struct StatsCard: View {
     var body: some View {
         let S = d.S
         let pk = S.h.firstIndex(of: S.h.max() ?? 0) ?? 0
-        let best = d.days.map { ($0.k, $0.pick(model.dev).t) }.max { $0.1 < $1.1 }
+        let best = d.days.map { ($0.k, $0.mac.t) }.max { $0.1 < $1.1 }
         let last: (String, String) = model.period == .day
             ? (S.f > 0 ? Fmt.duration(S.l - S.f) : "–", "First to last activity")
             : (best.map { $0.1 > 0 ? "\(Fmt.shortDate($0.0)) · \(Fmt.duration($0.1))" : "–" } ?? "–", "Heaviest day")
@@ -338,16 +316,16 @@ private struct SessionLog: View {
                 if rows.isEmpty {
                     EmptyNote("No sessions match.")
                 } else {
-                    tableHead(["Time", "App", "Site · page", "Device", "Duration"])
+                    tableHead(["Time", "App", "Site · page", "Type", "Duration"])
                     LazyVStack(spacing: 0) {
                         ForEach(rows.prefix(400)) { x in sessionRow(x) }
                     }
                 }
             } else {
                 header("Day by day, and your top pages")
-                let dr = d.days.filter { $0.pick(model.dev).t > 0 }.reversed()
-                    .filter { match("\($0.k) \($0.pick(model.dev).a.keys.joined(separator: " "))") }
-                tableHead(["Date", "Total", "Mac", "iPhone", "Score", "Top apps"])
+                let dr = d.days.filter { $0.mac.t > 0 }.reversed()
+                    .filter { match("\($0.k) \($0.mac.a.keys.joined(separator: " "))") }
+                tableHead(["Date", "Total", "Score", "Top apps"])
                 if dr.isEmpty { EmptyNote("Nothing tracked.") }
                 LazyVStack(spacing: 0) {
                     ForEach(Array(dr), id: \.k) { day in dayRow(day) }
@@ -416,11 +394,8 @@ private struct SessionLog: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                HStack(spacing: 4) {
-                    Tag(text: x.dev == .mac ? "Mac" : "iPhone")
-                    Tag(text: kind.label, kind: kind)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Tag(text: kind.label, kind: kind)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 Text(Fmt.duration(x.e - x.s)).monospacedDigit().frame(maxWidth: .infinity, alignment: .leading)
             }
             .font(.system(size: 13))
@@ -430,13 +405,11 @@ private struct SessionLog: View {
     }
 
     private func dayRow(_ day: DayData) -> some View {
-        let s = day.pick(model.dev)
+        let s = day.mac
         return VStack(spacing: 0) {
             HStack {
                 Text("\(Fmt.weekdayName(day.k)) \(Fmt.shortDate(day.k))").foregroundStyle(skin.muted).frame(maxWidth: .infinity, alignment: .leading)
                 Text(Fmt.duration(s.t)).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
-                Text(Fmt.duration(day.mac.t)).frame(maxWidth: .infinity, alignment: .leading)
-                Text(Fmt.duration(day.ph.t)).frame(maxWidth: .infinity, alignment: .leading)
                 Text(s.score.map(String.init) ?? "–").foregroundStyle(skin.scoreColor(s.score)).frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 10) {
                     ForEach(s.a.sortedDesc.prefix(3), id: \.key) { a, v in

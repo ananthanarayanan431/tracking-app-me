@@ -6,7 +6,7 @@ struct FocusPage: View {
 
     var body: some View {
         _ = model.revision
-        let gd = DayRange.lastN(30).keys.map { (k: $0, s: model.dayData($0).pick(.all)) }
+        let gd = DayRange.lastN(30).keys.map { (k: $0, s: model.dayData($0).mac) }
         let today = gd.last!.s
         let tk = Fmt.todayKey
         var streak = 0
@@ -20,7 +20,7 @@ struct FocusPage: View {
             SpanRow(spans: [1, 1]) {
                 TimerCard()
                 Card {
-                    CardHeader(title: "Today", sub: "Mac + iPhone")
+                    CardHeader(title: "Today")
                     HStack(spacing: 20) {
                         ScoreRing(value: today.score, size: 124, stroke: 10)
                         VStack(alignment: .leading, spacing: 4) {
